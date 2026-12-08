@@ -21,6 +21,9 @@
 # =============================================================================
 
 import os
+import threading
+import time
+from collections import OrderedDict
 
 # Load .env file into os.environ as early as possible.
 # This means `python agent.py` works standalone without manually exporting env vars.
@@ -58,14 +61,14 @@ from langchain_community.tools import DuckDuckGoSearchRun
 # =============================================================================
 # STEP 1: BUILD & CACHE THE FAISS VECTOR STORE (Resource Caching)
 # =============================================================================
-# We load dummy_data.txt, split it into chunks, embed each chunk using a
+# We load knowledge_base.txt, split it into chunks, embed each chunk using a
 # lightweight sentence-transformer model, and store in an in-memory FAISS index.
 #
 # Decorated with @st.cache_resource so HuggingFace embeddings and FAISS index
 # are loaded and cached ONCE upon server start across all Streamlit reruns.
 
 @st.cache_resource(show_spinner=False)
-def get_vector_store(file_path: str = "dummy_data.txt") -> FAISS:
+def get_vector_store(file_path: str = "knowledge_base.txt") -> FAISS:
     """
     Reads the local text file, chunks it, and builds a FAISS vector store.
     Cached with @st.cache_resource so HuggingFace embeddings and the FAISS index
@@ -409,6 +412,43 @@ def _extract_text(content) -> str:
 # STEP 7: Run the agent and return structured results
 # =============================================================================
 
+class _QueryResponseCache:
+    """Thread-safe LRU cache with per-entry expiration for successful answers."""
+
+    def __init__(self, max_entries: int = 256, ttl_seconds: float = 3600) -> None:
+        self.max_entries = max_entries
+        self.ttl_seconds = ttl_seconds
+        self._entries: OrderedDict[tuple[str, str], tuple[float, dict]] = OrderedDict()
+        self._lock = threading.RLock()
+
+    def get(self, key: tuple[str, str]) -> dict | None:
+        now = time.monotonic()
+        with self._lock:
+            entry = self._entries.get(key)
+            if entry is None:
+                return None
+            expires_at, response = entry
+            if expires_at <= now:
+                del self._entries[key]
+                return None
+            self._entries.move_to_end(key)
+            return response.copy()
+
+    def put(self, key: tuple[str, str], response: dict) -> None:
+        with self._lock:
+            self._entries[key] = (time.monotonic() + self.ttl_seconds, response.copy())
+            self._entries.move_to_end(key)
+            while len(self._entries) > self.max_entries:
+                self._entries.popitem(last=False)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._entries.clear()
+
+
+_query_response_cache = _QueryResponseCache()
+
+
 def run_agent(user_query: str, model_name: str = "gemini-3.8-flash") -> dict:
     """
     Invokes the compiled LangGraph agent with a user query.
@@ -424,6 +464,16 @@ def run_agent(user_query: str, model_name: str = "gemini-3.8-flash") -> dict:
       - "active_model": the model that actually ran (may differ if fallback triggered)
       - "all_messages": the full message history for debugging
     """
+    normalized_query = " ".join(user_query.casefold().split())
+    cache_key = (normalized_query, model_name)
+    cached_response = _query_response_cache.get(cache_key)
+    if cached_response is not None:
+        return {
+            **cached_response,
+            "tools_used": ["cache"],
+            "all_messages": [],
+        }
+
     # Hot-swap the LLM if the user selected a different model in the UI
     set_model(model_name)
 
@@ -451,12 +501,17 @@ def run_agent(user_query: str, model_name: str = "gemini-3.8-flash") -> dict:
     # whether Gemini returned a plain str or a list of content-block dicts.
     final_answer = _extract_text(all_messages[-1].content)
 
-    return {
+    result = {
         "answer": final_answer,
         "tools_used": tools_used,
         "active_model": _active_model,
         "all_messages": all_messages,
     }
+    _query_response_cache.put(
+        cache_key,
+        {"answer": final_answer, "active_model": _active_model},
+    )
+    return result
 
 
 # Quick local test (runs only when this file is executed directly)

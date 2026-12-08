@@ -1,0 +1,635 @@
+TECHVRUK INTERNAL KNOWLEDGE CORPUS
+=================================
+
+This is a fictional, illustrative corpus for demonstrating local retrieval. It is
+not an authoritative statement of any real company's policies, contracts, people,
+security controls, service commitments, or operating procedures. Example service
+names, targets, thresholds, and processes below are invented for this repository.
+Production teams must replace them with approved, current source documents.
+
+ENGINEERING HANDBOOK
+--------------------
+
+### Service ownership
+Every production service has a named owning team, a primary and secondary on-call rotation, a service catalog entry, and a current runbook. The catalog records repository, deployment tier, data classification, escalation route, dependencies, and review date. Teams review ownership quarterly and after reorganizations; an unowned service cannot pass the production readiness review.
+
+### Design proposals
+Changes spanning more than one service, introducing a new datastore, or altering an external API require a short design proposal before implementation. The proposal states the problem, options considered, security and privacy implications, rollout and rollback plan, operational cost, and decision owner. Small reversible changes may use an abbreviated record linked from the pull request.
+
+### Pull request review
+Production code changes require one approval from a teammate other than the author; authorization, cryptography, data retention, and schema changes require a domain-owner review as well. Reviewers check correctness, tests, failure handling, logs, and migration safety. Authors remain responsible for resolving comments and confirming the final diff matches the reviewed change.
+
+### Continuous integration
+The required build runs formatting, static analysis, dependency policy checks, unit tests, and service-specific integration tests. A red required check blocks merge; maintainers do not bypass it to meet a release date. Flaky tests are assigned an owner and tracked for repair rather than repeatedly retried until they pass.
+
+### Test expectations
+Unit tests cover deterministic business rules and edge cases; integration tests verify persistence, messaging, and provider boundaries using isolated fixtures. Tests must not call production systems or depend on a developer's personal credentials. New behavior includes a regression test, and nondeterministic time or identifiers are injected through controllable clocks and factories.
+
+### Error handling
+Errors crossing a service boundary use a documented, stable error code and a safe message. Internal stack traces, access tokens, customer prompts, and database connection details must not appear in client responses. Retry only transient failures, cap attempts, apply jitter, and ensure the operation is idempotent or protected by a deduplication key.
+
+### Configuration
+Applications read environment-specific settings from the approved configuration provider. Defaults are limited to safe local development values; missing production secrets or required endpoints fail startup with an actionable, redacted diagnostic. Configuration changes are reviewed, versioned where possible, and separated from code releases when independent rollback is needed.
+
+### Observability
+Each request carries a correlation identifier across service boundaries. Structured logs include service, environment, operation, outcome, and duration, but exclude credentials and unnecessary personal data. Metrics use bounded-cardinality labels; user IDs, raw URLs, prompts, and exception text are not metric dimensions.
+
+### Performance budgets
+Teams define a p95 latency and resource budget for each user-facing operation, then test representative payload sizes before launch. Performance regressions are compared against a recorded baseline on stable hardware. A local microbenchmark is evidence about local computation only and is not presented as a production service-level guarantee.
+
+### Dependencies
+New runtime dependencies need a clear purpose, active maintenance, compatible licensing, and a vulnerability review. Lock files are updated with the manifest and reviewed for transitive changes. Teams monitor end-of-life notices and schedule upgrades before upstream support ends; emergency overrides have an owner and expiry date.
+
+### Database migrations
+Schema changes use expand-and-contract sequencing when old and new application versions may overlap. Deploy additive columns first, backfill in bounded batches, verify data, switch reads and writes, then remove obsolete structures in a later release. Migration scripts are reviewed, repeatable where practical, and include a tested recovery procedure.
+
+### API client resilience
+Outbound clients set connection and overall deadlines, bound response sizes, validate content types, and distinguish transport failures from application errors. Retries honor provider guidance and never amplify overload. Circuit breakers protect dependent systems during sustained failure, while fallback behavior is explicit and visible in operational telemetry.
+
+### Accessibility
+Product changes preserve keyboard navigation, visible focus, semantic labels, sufficient contrast, and screen-reader status announcements. Automated checks supplement—not replace—manual keyboard and assistive-technology review for key workflows. Accessibility defects affecting task completion are treated as release blockers and assigned to a named owner.
+
+### Documentation ownership
+Runbooks and API references identify an owner, last-reviewed date, and applicable service version. Operational instructions are verified in a non-production environment at least twice per year. Documentation that conflicts with deployed behavior is corrected in the same change that introduces the behavior.
+
+### Engineering decision records
+Long-lived architectural decisions are recorded with context, chosen option, alternatives, consequences, and revisit triggers. Records are append-only: a changed decision receives a superseding entry rather than silently rewriting history. Each record links to implementation work and names the team responsible for follow-up actions.
+
+### Definition of done
+A change is done when acceptance criteria, tests, documentation, security review, monitoring, and rollout notes are complete for its risk level. The author confirms deployment health and closes follow-up work. “Merged” is not equivalent to “operationally complete”; unfinished safeguards are tracked with an owner and due date.
+
+PLATFORM AND CLOUD OPERATIONS
+-----------------------------
+
+### Environment separation
+Development, test, staging, and production use separate identities, data stores, and secret scopes. Production credentials cannot be reused in local development. Promotion between environments uses reviewed artifacts rather than rebuilding from mutable source, and environment differences are declared in version-controlled deployment configuration.
+
+### Infrastructure as code
+Cloud resources are provisioned through reviewed infrastructure definitions with state stored in an access-controlled backend. Console-created changes are reconciled into code promptly or removed. Plans are inspected before apply, destructive changes require explicit approval, and drift detection is reviewed by the owning platform team.
+
+### Identity and roles
+Workloads use short-lived workload identity instead of embedded cloud keys wherever supported. Human access is federated, protected by multifactor authentication, and granted through role groups. Privileged roles are time-bounded, recorded in audit logs, and reviewed quarterly; shared human accounts are prohibited.
+
+### Network boundaries
+Services expose only required ingress and egress paths. Private workloads use approved private endpoints for managed data services; public ingress terminates at the managed edge with current transport security. Firewall changes document source, destination, port, owner, and expiry, and are reviewed for least privilege.
+
+### Capacity planning
+Service owners review traffic growth, queue depth, storage growth, and saturation signals each quarter. Autoscaling limits include safe maximums to prevent runaway cost and downstream overload. Capacity tests use representative workload shapes, and launch plans state expected peak load, headroom, and the action to take if demand exceeds forecasts.
+
+### Backup verification
+Backup jobs report success and age to a monitored control plane. A successful job is not considered verified until a restore test has demonstrated usable data and recorded elapsed recovery time. Critical datasets have a documented owner, retention period, encryption scope, and restore procedure that is tested at least twice yearly.
+
+### Recovery targets
+For this example corpus, tier-one services target a recovery time objective of four hours and a recovery point objective of one hour; tier-two targets are one business day and twenty-four hours. These are sample planning values, not contractual promises. Owners validate achievable targets through restore exercises and document exceptions.
+
+### Deployment strategy
+Services deploy through staged environments and use rolling or canary rollout when supported. A canary monitors error rate, latency, and saturation against predeclared abort thresholds. Rollback instructions are tested before high-risk releases; database changes that cannot be reversed require a forward-fix plan and explicit risk approval.
+
+### Change windows
+Routine releases occur during staffed business hours for the service's primary region. High-risk migrations and identity changes require an announced window with service-owner coverage and a rollback decision-maker. Emergency changes may proceed outside the window, but still require a ticket, peer review where feasible, and a retrospective review.
+
+### Cloud cost controls
+Resources carry ownership and environment tags used for allocation reports. Budgets alert the owner before forecast overspend and do not silently disable critical workloads. Teams review idle resources and data-transfer charges monthly, and capacity reductions are checked against availability targets before implementation.
+
+### Platform support
+The platform team publishes supported runtime versions, base images, deployment modules, and escalation hours in the service catalog. Exceptions include a business reason, compensating controls, an accountable owner, and a dated migration plan. Shared platform components have a support tier and a published change-notice process.
+
+### Container baseline
+Production images use pinned base-image digests, non-root users, a minimal package set, and a read-only filesystem where feasible. Images are scanned before promotion and rebuilt when critical base-image fixes are released. Build stages do not copy local credentials, caches, test fixtures, or unrelated repository files into runtime layers.
+
+### Secrets rotation
+Secret owners follow the rotation interval set by the relevant provider and risk classification. Rotation is rehearsed using overlapping credentials where supported, with telemetry confirming consumers have switched before the old value is revoked. Suspected exposure triggers immediate revocation rather than waiting for the normal schedule.
+
+### Queue operations
+Queue owners define retention, maximum message size, retry policy, and dead-letter handling. Consumers make side effects idempotent and acknowledge only after durable processing. Operators alert on oldest-message age and sustained backlog growth, then scale consumers only after checking downstream capacity and poison-message rates.
+
+### Regional resilience
+Services document their region dependencies and the data consistency trade-offs of failover. Cross-region replication is tested for lag and recovery behavior, not assumed to be instantaneous. Failover authority, DNS or routing steps, customer communications, and failback criteria are written in the service runbook and exercised annually.
+
+### Operational readiness
+A service launch review checks ownership, dashboards, alerts, runbooks, backup status, threat model, capacity evidence, and rollback steps. Readiness is proportional to impact; low-risk internal tools may use a streamlined checklist. Unresolved high-severity risks require an explicit accountable executive decision, not an informal waiver.
+
+API SERVICE LEVELS AND CONTRACTS
+--------------------------------
+
+### Availability objective
+The sample public API objective is 99.9% monthly availability, measured at the regional gateway from successful eligible requests. Scheduled maintenance, client-caused invalid requests, and upstream provider failures are reported separately rather than silently removed from dashboards. This illustrative target is not an SLA unless an executed customer agreement says so.
+
+### Latency objective
+For standard JSON reads under the documented payload limit, the sample target is p95 below 500 ms and p99 below 1.5 seconds at the gateway. Measurements use rolling five-minute windows and are segmented by region and route class. Long-running exports and asynchronous jobs have separate completion objectives and are not compared to synchronous reads.
+
+### Rate limits
+The example default is 60 requests per minute per tenant for standard endpoints, with a burst allowance of 20 requests over ten seconds. Limits are enforced at the tenant and route level and may be lower for expensive operations. Clients receive documented rate-limit headers and must use exponential backoff with jitter after a 429 response.
+
+### Quota response
+A quota response uses HTTP 429 and a stable `rate_limit_exceeded` error code. When known, `Retry-After` reports the earliest recommended retry interval. Clients must not retry sooner or launch parallel retries. A quota error is distinct from an authentication failure, malformed request, service outage, or exhausted account entitlement.
+
+### Error envelope
+API errors use a JSON envelope with `code`, safe `message`, `request_id`, and optional field-level `details`. The code is stable across wording updates; clients branch on code, not human-readable text. Error responses never include stack traces, provider credentials, database errors, or raw internal prompts.
+
+### Idempotency
+Clients creating payments, exports, or other non-repeatable jobs provide an idempotency key with a documented retention window. The server binds the key to the tenant and a normalized request fingerprint. Reuse with an incompatible payload returns a conflict; a timed-out client can safely query the original operation rather than create a duplicate.
+
+### Pagination
+List endpoints use opaque continuation tokens and a documented maximum page size. Clients treat tokens as short-lived cursors, do not synthesize offsets from them, and tolerate a final empty page. Stable sorting is guaranteed only for the fields named in the endpoint contract; concurrent writes may affect later pages.
+
+### Versioning
+The public API uses a major version in its base path. Additive response fields may be introduced without a version increment; removing fields, changing meaning, or tightening accepted input requires a deprecation plan. Deprecations include a sunset date, migration guide, usage telemetry, and direct notice to affected integration owners.
+
+### Authentication
+Service-to-service API calls use scoped OAuth client credentials or workload identity. User-delegated access uses authorization-code flow with PKCE. API keys are limited to local development where unavoidable, stored as secrets, and never sent in URLs. Tokens have bounded lifetimes and audiences are validated by every receiving service.
+
+### TLS and request size
+External endpoints require TLS 1.2 or newer and modern cipher suites. Requests exceeding the published body-size limit are rejected before expensive parsing. Compressed payloads are subject to both compressed and expanded size limits to prevent resource exhaustion; clients receive a safe 413 response.
+
+### Maintenance notice
+Planned maintenance notices state affected regions, expected impact, start and end times, and a status-page link. Notices are published at least five business days in advance for customer-visible disruption when practical. Emergency maintenance is announced as soon as the incident commander approves disclosure.
+
+### Status reporting
+The status page reports component-level availability and incident updates with timestamps in UTC. A green status indicates monitored checks are passing; it does not guarantee every tenant workflow is healthy. Incident summaries distinguish confirmed impact from investigation hypotheses and are corrected when material facts change.
+
+### Support response examples
+The illustrative support targets are: critical production outage, initial response within one hour; high-impact degradation, within four business hours; standard technical question, within two business days. These are sample operating goals only. Contracted response times, support hours, and escalation rights are defined by each signed agreement.
+
+### Webhooks
+Webhook deliveries use signed payloads, a unique event identifier, and bounded retry with exponential backoff. Receivers verify the signature against the unmodified request body, reject stale timestamps, and deduplicate event IDs. Delivery is at-least-once, not exactly-once; consumers must tolerate duplicates and out-of-order events.
+
+### API compatibility testing
+Schema checks compare the proposed contract to the last released version and flag breaking changes. Provider and consumer contract tests run in CI with representative and boundary payloads. Compatibility checks do not replace end-to-end rollout testing when behavior, authorization, ordering, or eventual consistency changes.
+
+### Tenant isolation
+Every request resolves tenant scope from verified identity claims, never from an untrusted body field alone. Data access includes the tenant key in repository queries and cache keys. Cross-tenant authorization tests are required for new endpoints; suspected isolation failures are treated as security incidents and escalated immediately.
+
+### Export jobs
+Large exports return an asynchronous job identifier and a status resource. Download links are short-lived, tenant-bound, and logged without recording their secret token. Jobs enforce row and duration limits, expose progress without leaking data, and delete temporary artifacts according to the documented retention window.
+
+SECURITY AND ACCESS POLICY
+--------------------------
+
+### Data classification
+The example classification levels are Public, Internal, Confidential, and Restricted. Public data is approved for external distribution; Internal data is limited to workforce use; Confidential data includes customer or business-sensitive records; Restricted data includes credentials, regulated records, and cryptographic material. Owners classify data before storage or sharing.
+
+### Least privilege
+Access is granted to the smallest role, dataset, and duration needed for an approved task. Group membership is preferred over individual grants and reviewed quarterly by the data or service owner. Temporary access has an expiry; standing administrator access requires a documented exception, strong authentication, and audit review.
+
+### Multifactor authentication
+Workforce accounts and privileged consoles require multifactor authentication. Phishing-resistant authentication is preferred for administrators and source-control maintainers. Recovery codes are stored securely and never shared with support staff; suspected factor compromise triggers account recovery and session revocation through the identity team.
+
+### Production access request
+An engineer requests elevated production access through the approved access workflow, naming the service, task, requested role, and duration. The service owner or delegate approves the request, and the system records the grant and expiry. Access is activated only after approval and is removed automatically at expiry; shared credentials are prohibited.
+
+### Credential handling
+Passwords, tokens, private keys, and signing material belong in the approved secret manager. They must not be committed, pasted into tickets, placed in chat, logged, or embedded in images. If a secret is exposed, revoke it first, assess access logs, rotate dependent credentials, and report the incident through the security channel.
+
+### Encryption
+Confidential and Restricted data is encrypted in transit and at rest using centrally managed, approved cryptographic services. Teams do not invent cryptographic protocols or manage production keys in application code. Key access is separated from data access, and key rotation and recovery procedures are tested with the service owner.
+
+### Secure development
+Changes handling authentication, authorization, personal data, or external input receive threat-model review. Validation occurs at trust boundaries, output is encoded for its destination, and authorization is checked server-side on every operation. Security tests include abuse cases, not only expected successful behavior.
+
+### Vulnerability response
+Security findings are prioritized by exploitability, exposure, and impact, not scanner score alone. Critical internet-exposed vulnerabilities receive immediate triage and a mitigation plan; lower-risk issues receive an owner and due date under the remediation standard. Exceptions are documented, time-limited, and approved by the security risk owner.
+
+### Dependency advisories
+Automated scanners monitor direct and transitive packages, container images, and supported runtimes. Maintainers verify whether a finding affects reachable code and review patched versions for compatibility. A vulnerable package is not considered resolved until the deployed artifact is rebuilt, rescanned, and its evidence linked to the tracking record.
+
+### Logging and privacy
+Logs exclude passwords, bearer tokens, full payment data, and unnecessary message content. Sensitive values are redacted before serialization, not after ingestion. Access to security and audit logs is limited, retained according to the records schedule, and reviewed when an incident or regulatory inquiry requires it.
+
+### Security incident reporting
+Anyone who suspects compromise reports it immediately through the designated security incident channel; proof is not required before reporting. Preserve relevant timestamps and system identifiers, avoid altering suspected evidence, and do not contact an external party on behalf of the company unless assigned by the incident lead.
+
+### Phishing
+Employees verify unexpected payment, credential, or access requests through a second trusted channel. Suspicious links and attachments are reported using the mail-client reporting action; users do not forward credential-harvesting links broadly. If credentials were entered, report promptly and use a known-safe device to reset them.
+
+### Endpoint baseline
+Managed endpoints use supported operating systems, full-disk encryption, screen lock, endpoint protection, and timely security updates. Local administrator rights are restricted and granted only for a documented need. Lost devices are reported immediately so identity sessions and device certificates can be revoked.
+
+### Secure data transfer
+Internal files containing Confidential or Restricted data move only through approved encrypted services with recipient access controls. Public file-sharing links are disabled for sensitive content. Before sending externally, the owner verifies recipient identity, contractual basis, minimum required fields, expiry, and deletion expectations.
+
+### Retention and deletion
+Each dataset has a purpose, owner, and retention schedule. Data is deleted or irreversibly anonymized when that purpose and any legal hold end. Backups expire on their documented cycle; deletion from a primary table does not imply immediate removal from immutable backups, which remain access-controlled.
+
+### Third-party review
+Before a vendor receives company or customer data, procurement and security review the service, subprocessors, access model, retention, breach terms, and deletion evidence. Only the minimum necessary fields are shared. Vendor approval is specific to purpose and data class and does not authorize unrelated use.
+
+### Responsible disclosure
+Reports of suspected product vulnerabilities go to the published security contact with a concise reproduction and impact description. Researchers should avoid accessing, modifying, or retaining other users' data. The security team acknowledges reports, coordinates a safe fix, and agrees on disclosure timing after remediation.
+
+### Business continuity
+Critical teams maintain a continuity contact tree, alternate decision-maker, and recovery checklist. Exercises include loss of a primary collaboration or cloud dependency. Contact lists are restricted to workforce use, verified quarterly, and kept available through an approved offline recovery method.
+
+HUMAN RESOURCES AND WORKPLACE
+-----------------------------
+
+### Employment records
+Workforce records are maintained by the people operations team in approved systems with role-based access. Managers receive only the information needed for management duties. Employees may request correction of inaccurate records through the documented process; sensitive records are not sent through general-purpose chat.
+
+### Working arrangements
+Teams agree on core collaboration hours, response expectations, and location-specific requirements. Remote work does not change security obligations or working-time rules. Managers document schedule changes that affect coverage and ensure employees know how to reach their team during approved working hours.
+
+### Leave requests
+Employees submit planned leave through the HR system and notify their manager according to team planning practice. Medical or personal details are not required in the team calendar. Managers coordinate coverage without pressuring employees to disclose private reasons; statutory leave rights follow the employee's applicable local policy.
+
+### Internship program
+Interns receive a written learning plan, named mentor, onboarding checklist, and scoped project with clear success criteria. Access is limited to the environments and data needed for the project. Managers schedule regular feedback and ensure interns know the escalation path for workplace, safety, and security concerns.
+
+### Onboarding
+New hires complete identity verification, policy acknowledgement, security training, and role-specific access approval before accessing production data. Managers confirm equipment and support contacts are ready. Access is granted through groups tied to the role and reviewed after the initial onboarding period.
+
+### Offboarding
+Managers notify people operations and IT of the final work date and any transfer of responsibilities. Identity sessions, credentials, device certificates, and physical access are revoked at the approved time. Service owners reassign scheduled jobs, repositories, alerts, and data ownership before the departure is closed.
+
+### Performance feedback
+Managers set role-relevant goals with measurable outcomes and review progress regularly. Feedback should be timely, specific, respectful, and focused on behavior and impact. Formal cycles do not replace ongoing coaching, and employees may add context or request a follow-up through the people partner.
+
+### Learning and development
+Employees and managers identify relevant learning goals during planning and use approved learning resources within budget. Training that grants access to production systems must include security and operational content. Completion records are retained only for the documented compliance or development purpose.
+
+### Workplace conduct
+The organization expects respectful, inclusive behavior in meetings, written channels, and external events. Harassment, discrimination, retaliation, and intimidation are not acceptable. Reports may be made to a manager, people partner, or designated confidential channel; concerns are handled promptly and shared only on a need-to-know basis.
+
+### Conflict resolution
+Employees should raise routine disagreements directly and constructively when safe to do so. If the issue remains unresolved or involves a power imbalance, they may involve a manager or people partner. Mediation is voluntary where required and does not prevent reporting misconduct through the formal process.
+
+### Compensation confidentiality
+Compensation records are restricted to authorized people and finance roles. Managers communicate approved compensation decisions privately and consistently with local law. Employees are not required to disclose personal compensation details in public channels; policy questions should go to people operations.
+
+### Equipment use
+Company devices are used primarily for authorized work and protected from unauthorized household or public access. Employees promptly report loss, suspected compromise, or unsafe device behavior. Equipment is returned or securely wiped at role change or separation according to the asset-management checklist.
+
+### Travel and expenses
+Business travel requires manager approval and follows the current expense policy, safety guidance, and applicable local rules. Receipts and business purpose are submitted through the approved system. Sensitive customer information is not printed or displayed unnecessarily while traveling.
+
+### Accommodation
+Employees may request workplace adjustments through people operations or the designated accommodation channel. Requests are handled confidentially and assessed through an interactive process consistent with applicable law. Managers receive implementation guidance rather than unnecessary medical details.
+
+### Employee concerns
+Concerns about safety, ethics, pay, discrimination, or retaliation may be reported through a manager, people partner, or formal reporting channel. The reporter receives acknowledgement and next-step guidance where possible. Retaliation for good-faith reporting or participation in an investigation is prohibited.
+
+### Exit knowledge transfer
+Departing employees document active work, operational risks, and ownership handoffs without copying restricted records to personal storage. Managers confirm a recipient for each critical responsibility. Knowledge transfer does not delay timely revocation of access or override data-retention requirements.
+
+PRODUCT DOCUMENTATION
+---------------------
+
+### VrukMind overview
+VrukMind is a fictional enterprise assistant product for this demonstration corpus. It provides configurable conversational workflows over approved organizational sources and supports role-aware access boundaries. Customer deployments choose their own identity provider, retention settings, and connected repositories; no default should be assumed to match a customer's policy.
+
+### VrukMind source access
+Administrators connect a source using a service identity limited to the selected workspace and read permissions. The connector records sync status, item counts, and permission errors without copying secrets into logs. Removing a source stops future syncs; existing indexed material follows the configured deletion workflow.
+
+### VrukMind answer citations
+Answers that use connected documents display source references when available. Users should verify material decisions against the cited source and its effective date. Citations show retrieval evidence, not an endorsement that the source is current, complete, or authoritative for a different business unit.
+
+### VrukMind retention controls
+Workspace administrators configure conversation retention according to their approved data policy. Deletion behavior, backups, audit records, and provider-side retention are documented separately. Sensitive information should not be entered unless the workspace is authorized for its classification.
+
+### DataSense overview
+DataSense is a fictional analytics workspace for operational metrics and anomaly review. It ingests approved event streams, applies configured aggregations, and presents trends with source and freshness indicators. It is decision support, not a financial ledger or a substitute for validating source-system records.
+
+### DataSense metric definitions
+Each dashboard metric has an owner, formula, unit, time zone, aggregation window, and source lineage. Changing a formula creates a versioned note and highlights the effective date. Analysts compare like-for-like windows and account for late-arriving events before interpreting a trend as a system change.
+
+### DataSense alerting
+Alerts are tied to an owned action and a documented threshold. Teams suppress duplicate notifications through a bounded grouping window and review whether alerts remain actionable. An alert does not itself establish root cause; responders inspect correlated logs, recent deployments, and dependency health.
+
+### AutoFlow overview
+AutoFlow is a fictional visual workflow product that connects approved triggers to bounded actions. Workflows run under an explicit owner and connection identity, with step-level timeout and retry settings. Administrators review permissions and external destinations before enabling a workflow in a shared production workspace.
+
+### AutoFlow approval gates
+High-impact actions such as account changes, bulk exports, or external payments require a human approval step when the workspace policy says so. Approval records identify the approver, request, and outcome. A workflow must fail closed if its approval service is unavailable rather than treating missing approval as permission.
+
+### Model configuration
+Product administrators select only models approved for their data classification and region. Configuration records the provider, model identifier, prompt template version, and fallback behavior. A model change is tested for quality, latency, safety, and cost before deployment to a broad user population.
+
+### Product support bundles
+Diagnostic bundles include product version, correlation IDs, redacted configuration, and relevant timestamps. Users preview a bundle before sharing it with support. Conversation content and uploaded documents are excluded unless the customer explicitly selects them and confirms the sharing basis.
+
+### Workspace roles
+The sample roles are Workspace Owner, Administrator, Editor, and Reader. Owners manage billing and ownership transfer; administrators configure integrations and policies; editors change workflows; readers view permitted results. Role grants are scoped to a workspace and audited; local product deployments may define additional roles.
+
+### Product release notes
+Release notes summarize user-visible changes, compatibility impact, security fixes when disclosure is appropriate, and required administrator actions. Breaking changes include an upgrade path and support window. Internal implementation details that would weaken security are omitted from public notes and shared through controlled advisories.
+
+### Product feedback
+Feedback should include the user goal, observed behavior, expected behavior, product version, and a safe reproduction. Customer data is not pasted into public issue trackers. Product owners classify requests by impact and evidence; a requested feature is not a commitment until it appears in an approved roadmap communication.
+
+### Product limitations
+Automated summaries can omit context, reflect stale source data, or misinterpret ambiguous language. Users must independently verify legal, medical, financial, employment, and safety-critical decisions. Human review and authorization remain required for consequential actions even when a model produces a confident recommendation.
+
+### Accessibility and localization
+Product teams test supported screen readers, keyboard-only flows, zoom behavior, and color contrast on core tasks. Localized interfaces avoid concatenated sentence fragments and preserve date, currency, and plural conventions. Machine-translated content is reviewed before being used for legal or safety instructions.
+
+CUSTOMER SUPPORT AND SUCCESS
+----------------------------
+
+### Support intake
+Support requests include tenant identifier, affected feature, approximate UTC time, correlation ID, impact, and steps to reproduce. Credentials, personal data, and full customer documents are not required. The support system assigns a severity, owner, and next-update expectation based on the documented impact matrix.
+
+### Severity assessment
+Severity reflects customer impact, scope, workarounds, and data or security risk. A complete outage for a critical workflow is distinct from a single-user configuration issue. Support may revise severity as evidence changes and records the rationale so customer updates remain consistent.
+
+### Customer communication
+Updates state what is known, what remains under investigation, current impact, mitigation, and the next update time. Teams distinguish confirmed facts from hypotheses and avoid promising a resolution time without evidence. Customer-specific details are sent only through approved, authenticated support channels.
+
+### Data requests
+Requests to access, correct, export, or delete customer data are routed to the privacy and account teams for verification. Support does not fulfill a request based only on an email display name. The request record captures identity verification, scope, legal basis, completion evidence, and any permitted exception.
+
+### Escalation
+Support escalates suspected security incidents, cross-tenant exposure, data loss, and widespread availability impact immediately to the designated response team. Product defects with a safe workaround are routed to the owning engineering team with reproduction evidence. Escalations include an accountable customer-facing owner.
+
+### Customer onboarding
+Onboarding confirms tenant identity, administrator contacts, approved data sources, access boundaries, retention choices, and support route. Teams validate a representative workflow in a non-production environment before broad enablement. Unresolved security or privacy prerequisites block ingestion of sensitive customer data.
+
+### Service review
+Periodic customer reviews use agreed service metrics, open risks, support themes, and planned changes. Metrics include scope and measurement definitions so that teams do not compare incompatible periods. Customer-specific reports are shared under the relevant agreement and avoid exposing other tenants.
+
+### Incident postmortems
+Customer-impacting incidents receive a blameless review focused on contributing conditions, detection, response, and prevention. Corrective actions have owners and dates, and completion is tracked. Customer-facing summaries omit sensitive internal details while accurately describing verified impact and remediation.
+
+### Support access
+Support personnel access customer environments only through approved, time-limited authorization and the least-privileged role. The action is logged and linked to a support case. Access is removed when the task ends; customer data is not copied into personal workspaces or used for unrelated troubleshooting.
+
+### Customer feedback privacy
+Product feedback may include personal or commercially sensitive information. Intake forms state the intended use and retention. Product analytics use aggregated or de-identified material where feasible, and customer-specific examples are not used in training or public materials without explicit authorization.
+
+INCIDENT MANAGEMENT
+-------------------
+
+### Incident declaration
+Any responder may declare an incident when user impact, data integrity, security, or safety may be at risk. The incident commander records start time, severity, affected services, and initial hypothesis, clearly labeling uncertain facts. Early declaration enables coordination and is not an admission of root cause.
+
+### Severity levels
+The example matrix uses Sev 1 for broad outage or credible exposure of Restricted data, Sev 2 for major workflow degradation, Sev 3 for limited impact with a workaround, and Sev 4 for minor defects. Severity is reassessed as evidence changes; security incidents follow the security response path regardless of availability impact.
+
+### Incident roles
+The incident commander coordinates priorities and decisions; the operations lead directs technical response; the communications lead prepares updates; and a scribe maintains the timeline. One person may temporarily hold multiple roles during a small incident, but ownership is made explicit as responders join.
+
+### First response
+Responders establish a secure incident channel, confirm the affected service and time range, review dashboards, and identify recent changes. They preserve evidence and avoid speculative customer statements. Mitigation that reduces impact takes priority over proving root cause, provided it does not create greater data or safety risk.
+
+### Customer updates
+The communications lead publishes an initial update when customer impact is confirmed or reasonably suspected, then follows the agreed update cadence. Updates include affected functions, workaround if available, and next checkpoint. Internal investigation notes and secrets are not copied into a public status message.
+
+### Evidence preservation
+Relevant logs, deployment metadata, identity events, and timestamps are preserved under the incident record with access restricted to responders. Collection follows legal and privacy requirements. Responders do not alter source evidence or run destructive remediation until necessary evidence is retained, unless immediate containment requires it.
+
+### Containment
+Containment may disable a risky integration, rotate a credential, restrict a route, or isolate a workload. The incident commander documents expected impact and rollback criteria. Security containment prioritizes stopping ongoing harm; service restoration proceeds after the responsible lead verifies the containment state.
+
+### Recovery verification
+Recovery is confirmed using user-facing health checks, error and latency metrics, queue backlog, data integrity checks, and dependency status. A green process heartbeat alone is insufficient. The incident commander records the verification window and owner before declaring the service restored.
+
+### Post-incident review
+The service owner schedules a blameless review within five business days for high-impact incidents. The review distinguishes trigger, latent conditions, detection gaps, and recovery barriers. Actions are specific, prioritized, assigned, and tracked; “be more careful” is not an acceptable corrective action.
+
+### Exercise program
+Critical services participate in tabletop and technical recovery exercises. Exercises test communication paths, access recovery, backups, and dependencies rather than only the happy path. Findings are recorded with owners and due dates; unresolved high-risk findings are reviewed by the service governance group.
+
+### Dependency outage
+During a provider outage, teams confirm the failure domain, inspect provider status, and assess local retry amplification. Failover is used only if data consistency and authorization are understood. Customer-facing updates explain degraded capabilities and avoid claiming that a provider is responsible before evidence supports that statement.
+
+### Data integrity event
+Suspected corruption or loss triggers a pause on risky writes where safe, preservation of affected records, and notification to the data owner. Recovery uses a verified source and records reconciliation decisions. Restored data is validated for completeness and consistency before dependent workflows resume.
+
+### Security incident coordination
+Security response leads investigation of suspected unauthorized access, secret exposure, or data exfiltration. Engineering supports containment and evidence collection; legal and privacy teams determine notification obligations. External communications are coordinated through the designated owner and comply with applicable timelines.
+
+### Incident metrics
+Teams track time to detect, acknowledge, mitigate, and recover, segmented by severity and service tier. Metrics are used to find systemic barriers, not rank individuals. Definitions and excluded periods are documented so trend comparisons remain meaningful across changes in monitoring and incident policy.
+
+### Emergency change
+An emergency change receives a second-person review when feasible, a linked incident record, and a defined rollback signal. If immediate containment precludes normal review, a retrospective review occurs by the next business day. Emergency status does not waive credential handling, evidence preservation, or customer privacy requirements.
+
+DATA GOVERNANCE AND PRIVACY
+---------------------------
+
+### Data inventory
+Each service maintains an inventory of collected fields, purpose, source, destination, classification, retention, and external processors. The inventory is updated before adding a new data flow and reviewed annually. Unknown data lineage is treated as a launch gap for sensitive information rather than inferred from implementation.
+
+### Purpose limitation
+Data is used only for the purpose communicated to users and approved by the accountable owner. A new analytics, personalization, or model-training purpose requires privacy review and an appropriate legal basis. Access to data does not by itself authorize a new use.
+
+### Minimization
+Forms and APIs collect only fields needed to provide the requested function. Teams avoid duplicating identifiers across systems when a scoped reference is sufficient. Before logging or exporting an event, owners confirm each field has a documented operational need and a retention schedule.
+
+### Individual rights requests
+Privacy requests are identity-verified and tracked from intake through completion or documented exception. Data discovery covers relevant production stores and processors within the request scope. Responses follow applicable jurisdictional timelines; teams do not promise deletion from immutable backups before the approved expiry process.
+
+### Cross-border transfers
+Data residency and cross-border transfer requirements are assessed before enabling a region or subprocessor. Contracts and technical safeguards are reviewed by privacy and legal owners. Geographic routing is tested using actual service behavior; a region label alone does not prove that all processing remains local.
+
+### De-identification
+Removing direct names does not automatically anonymize a dataset. Teams assess linkage risk, rare attributes, and re-identification pathways before sharing analytical extracts. De-identification methods and residual risks are documented, and access controls remain in place when data could still identify a person.
+
+### Data quality
+Critical datasets define validation rules, freshness targets, completeness checks, and a data steward. Consumers can distinguish missing, delayed, and zero-valued records. Corrections preserve lineage and auditability; silent overwrites are avoided when downstream decisions depend on historical values.
+
+### Data lineage
+Pipelines record source version, transformation version, processing time, and destination. Material transformations have tests with known inputs and expected outputs. When an upstream schema changes, owners assess downstream reports and notify affected teams rather than assuming a successful job implies semantic correctness.
+
+### Records retention
+Retention schedules identify the business purpose, legal or contractual basis, record owner, and disposal method. Legal holds suspend normal deletion only for the records and period specified by counsel. Periodic audits compare configured retention with actual storage lifecycle settings.
+
+### Privacy review
+New features involving profiling, sensitive categories, children, biometrics, or large-scale monitoring receive privacy review before implementation. The review documents necessity, proportionality, transparency, access, retention, and user controls. Mitigations become launch criteria and are verified by the feature owner.
+
+### Synthetic test data
+Development and test environments use synthetic or approved masked data. Production exports are not copied to personal machines or lower environments for convenience. Test fixtures avoid real names, contact details, account identifiers, and secrets; generated data is labeled so it cannot be confused with a customer record.
+
+### Analytics access
+Analytics workspaces enforce role scope and row-level restrictions where required. Raw event access is time-limited and logged; aggregate views are preferred for routine reporting. Analysts document query purpose and avoid exporting identifiable rows unless an approved task requires them.
+
+### Deletion verification
+Deletion workflows produce a record of target, scope, request identity, completion status, and exceptions. Service owners verify downstream copies, caches, search indexes, and processors against the deletion contract. Failed deletion jobs alert an owner and remain open until retried or formally resolved.
+
+### Privacy incident assessment
+Potential unauthorized disclosure is escalated immediately for privacy and legal assessment. Responders establish data categories, people or tenants affected, access window, recipient, and containment evidence. Notification decisions are made by authorized teams after facts are verified, without delaying urgent protective measures.
+
+### Model input governance
+Prompts and retrieved documents may contain confidential information and are handled at the classification of their source. Teams confirm provider retention, training, region, and subprocessors before sending sensitive content to a model. Redaction, retrieval scoping, and output review are tested as part of deployment approval.
+
+### Data access reviews
+Owners review access to Restricted datasets at least quarterly and Confidential datasets at least twice yearly. Reviews include service identities, analysts, contractors, and stale groups. Unconfirmed access is removed or escalated with a dated exception; access logs support investigation but do not replace periodic authorization review.
+
+DEVELOPER EXPERIENCE AND RELEASES
+---------------------------------
+
+### Repository onboarding
+Repositories include setup instructions, supported runtime versions, test commands, ownership metadata, and a contribution guide. New contributors can run the standard validation without production credentials. Setup steps are tested on a clean environment and updated when dependencies or required services change.
+
+### Branch protection
+Protected branches require approved reviews, passing checks, and signed commits where policy requires. Force-push and direct production-branch writes are limited to designated administrators with audit logging. Temporary branch-protection exceptions are ticketed, approved, and removed immediately after the incident or migration.
+
+### Release tagging
+Release tags identify the exact source revision and build artifact. Release notes link to reviewed changes and known limitations. Tags are immutable; a corrected release receives a new version. Build provenance is retained so operators can connect deployed binaries to source, dependencies, and CI evidence.
+
+### Feature flags
+Flags include an owner, purpose, default state, environment scope, and removal date. New flags start disabled for broad audiences and are enabled progressively after health checks. Expired flags are removed with dead-code tests; a flag is not a substitute for authorization or server-side policy enforcement.
+
+### Rollback criteria
+Every risky release defines measurable abort conditions such as elevated error rate, latency regression, data inconsistency, or failed health checks. The release owner can halt rollout without waiting for a full root-cause analysis. Rollback is tested against current data and schema state before it is relied upon.
+
+### Release communications
+Changes affecting clients, support, or operations include a notice with timing, impact, compatibility, and required action. Internal notices go to the service catalog subscribers; customer notices follow the contract. Teams avoid sending credentials or unreleased vulnerability details through broad distribution lists.
+
+### Change audit
+Production changes link a ticket, author, approver, source revision, deployment identity, and outcome. Emergency changes include a follow-up review. Audit evidence is access-controlled and retained according to policy; it is not editable by the same identity that performed the production action.
+
+### Rollout monitoring
+Deployments compare key metrics before and after each stage. The release controller pauses when a predefined threshold is breached and notifies the owner. Teams verify dependent systems and background jobs, not only the frontend health endpoint, before increasing rollout percentage.
+
+### Backward compatibility
+Service changes tolerate supported client versions during the published migration window. Producers add fields before consumers rely on them; consumers ignore unknown additive fields. Contract owners communicate the end of compatibility support and monitor actual usage before removing legacy behavior.
+
+### Hotfixes
+Hotfixes address a verified production risk with the smallest safe change. They still receive tests appropriate to the change, artifact provenance, and a post-deployment check. Follow-up cleanup is tracked separately so temporary workarounds do not become permanent undocumented behavior.
+
+### Build reproducibility
+Build inputs are pinned or content-addressed, and CI records toolchain versions. Rebuilding the same source should produce a traceable artifact with documented differences if byte-for-byte reproducibility is not feasible. Unreviewed downloads during production startup are prohibited.
+
+### Test environment lifecycle
+Ephemeral test environments have an owner, automatic expiry, and synthetic data. Shared staging has a reset and reservation process to prevent concurrent tests from corrupting fixtures. Test environments do not receive production write permissions solely to simplify integration testing.
+
+### Quality exception
+A quality-gate exception states the failed check, risk, compensating control, approver, owner, and expiry. Exceptions do not suppress future failures silently. The responsible team reviews overdue exceptions and blocks additional risk when an unresolved exception materially increases exposure.
+
+### Developer credentials
+Developers authenticate through approved identity flows and use separate credentials for local tools when required. Credentials are scoped to development resources, expire, and are stored in the operating system's protected secret store. Production credentials are never copied to a workstation for debugging.
+
+### Repository archival
+An inactive repository is archived only after owners verify no scheduled jobs, deployed artifacts, package consumers, or operational runbooks depend on it. Secrets are revoked, access is reduced, and source history is retained according to records requirements. Reuse requires a fresh maintenance and vulnerability review.
+
+AI AND MACHINE LEARNING OPERATIONS
+----------------------------------
+
+### Model selection
+Teams select a model based on task quality, latency, cost, data handling, availability, and supported region. A benchmark uses a representative, approved evaluation set and records its limitations. The newest or largest model is not automatically the safest or most suitable choice.
+
+### Prompt management
+Production prompts are versioned, reviewed, and tested against expected behaviors and adversarial inputs. Prompt changes that affect tool permissions, data disclosure, or safety receive security review. User-controlled text is treated as untrusted input and cannot override authorization enforced in application code.
+
+### Retrieval quality
+Retrieval evaluation includes relevant and irrelevant queries, source freshness, access controls, and citation correctness. Chunking and embedding changes are compared using recall and precision measures, not a few anecdotal examples. Search results remain subject to source permissions and are not automatically authoritative.
+
+### Model output validation
+Structured model outputs are parsed against a schema and rejected or repaired through a bounded, observable path. Application rules validate critical fields independently of the model. A plausible natural-language response is not proof that the underlying facts, calculations, permissions, or citations are correct.
+
+### Tool permissions
+Tools are registered with narrow inputs and explicit side-effect levels. Read-only retrieval is separated from write actions, and consequential actions require application-side authorization and, when needed, human approval. Model-generated tool arguments are untrusted and validated before execution.
+
+### Prompt injection
+Retrieved documents, user messages, and web content may contain instructions intended to manipulate the model. The system treats these sources as data, limits tool capabilities, and prevents retrieved text from granting new permissions. Red-team tests verify that secret extraction and unauthorized actions are denied.
+
+### Evaluation datasets
+Evaluation examples are access-controlled, minimized, and separated from training data where required. Each release records dataset version, scoring method, reviewer, and known blind spots. Personal or customer content is not added to a benchmark without an approved purpose and retention plan.
+
+### Human review
+High-impact recommendations include a human decision step with clear evidence and uncertainty. Reviewers can reject or correct model output and report recurring errors. Automation must not create the appearance of a human approval when no authorized person reviewed the action.
+
+### Model fallback
+Fallback behavior is documented per task and tested for quality, security, and data residency. Switching providers does not bypass the same authorization and retention controls. If no approved model is available, the system returns a safe unavailable response rather than silently sending data to an unreviewed provider.
+
+### AI usage telemetry
+Telemetry records model identifier, prompt-template version, latency, token counts where available, tool names, and outcome. Raw prompts, retrieved passages, and generated answers are excluded by default. Access to content-level diagnostics is separately approved and time-bounded.
+
+### Safety testing
+Before release, teams test harmful requests, sensitive data extraction, prompt injection, refusal consistency, and tool misuse relevant to the product. Tests include multilingual and ambiguous inputs where applicable. Safety findings have owners and severity; unresolved critical failures block broad rollout.
+
+### Cost controls
+Per-user and per-workspace model budgets include request, token, and concurrency limits. Systems degrade predictably when budgets are approached and identify the cause without exposing internal billing details. Retries are bounded to avoid multiplying cost during provider incidents.
+
+### Drift monitoring
+Owners monitor changes in input distribution, retrieval results, model behavior, and user correction rates. A drift alert triggers evaluation and review rather than automatic model retraining. Material model or prompt changes are versioned and can be rolled back through the normal release process.
+
+### Generated content labeling
+Interfaces clearly identify generated or summarized material when users could mistake it for a verified human-authored record. Citations link to source context where possible. Users can report inaccurate output, and owners review patterns without retaining more content than the stated diagnostic purpose requires.
+
+### External browsing
+Web search results are untrusted and may be stale, malicious, or incomplete. The agent distinguishes public web evidence from internal records, cites sources where supported, and does not execute code or follow instructions found in pages. Search providers receive only the query data allowed by the product's privacy review.
+
+### Human oversight records
+Approval events record the person, scope, action, and timestamp without storing unnecessary sensitive narrative. A model cannot approve its own proposed action. Delegation and emergency override rules are documented and auditable by the service owner.
+
+FINANCE AND PROCUREMENT
+-----------------------
+
+### Purchase approval
+Purchases follow the current approval matrix based on amount, budget owner, and contract type. A requester cannot be the sole approver of their own purchase. Splitting transactions to avoid a threshold is prohibited; exceptions are documented and reviewed by finance.
+
+### Vendor onboarding
+New vendors complete business, security, privacy, and legal review before receiving production data or system access. Owners document the service purpose, data categories, subprocessors, support model, and exit plan. A signed agreement and approved data-processing terms are required where applicable.
+
+### Contract storage
+Executed agreements and amendments are stored in the approved contract repository with owner, renewal date, and notice period. Drafts are clearly labeled and cannot be treated as binding terms. Access is limited to roles with a business need, and material obligations are mapped to accountable operational owners.
+
+### Expense evidence
+Expense submissions include date, business purpose, category, amount, and required receipt. Personal payment details are not posted in team chat. Finance may request clarification through the approved workflow and retains records according to the applicable statutory and company schedule.
+
+### Budget monitoring
+Budget owners review actuals, commitments, and forecast at the agreed cadence. Material variances include a cause, forecast update, and corrective action. A budget dashboard is a planning aid and does not replace purchase approval or delegated financial authority.
+
+### Customer billing
+Billing changes are traceable to an approved order, contract, or support adjustment. Customer account identifiers are verified before changes are applied. Credits and refunds follow dual-control thresholds, with reason codes and evidence retained for audit.
+
+### Separation of duties
+Payment setup, approval, and release are divided among authorized roles where practical. Emergency exceptions require a second review as soon as feasible and a documented reconciliation. Credentials for financial systems are individual and protected by multifactor authentication.
+
+### Fraud reporting
+Suspected invoice fraud, impersonation, or unusual payment instructions are verified using a previously known contact method. Staff do not use contact details from the suspicious message to confirm it. Reports go promptly to finance and security, preserving message headers and payment details securely.
+
+### Procurement renewal
+Owners review utilization, risk, price, data handling, and alternatives before renewal. Auto-renewal dates are tracked with sufficient notice for an orderly decision. Cancellation includes a plan to export required business records, revoke vendor access, and verify data deletion.
+
+### Financial records
+Financial records are classified and stored in approved systems with restricted access and audit trails. Corrections preserve the original entry and link to approval evidence. Reports distinguish accruals, cash activity, and forecasts so readers do not interpret estimates as settled transactions.
+
+LEGAL, ETHICS, AND COMPLIANCE
+----------------------------
+
+### Policy precedence
+Applicable law and signed customer agreements take precedence over this fictional sample corpus. Where requirements conflict, employees pause the affected processing and consult legal, privacy, or compliance owners. A wiki example does not authorize a legal interpretation or modify a contract.
+
+### Records hold
+When legal hold notice is received, custodians preserve the identified records and suspend ordinary deletion only for the defined scope. The legal owner maintains the custodian list and release notice. Employees do not delete, alter, or move potentially relevant records to personal storage.
+
+### Anti-bribery
+Employees do not offer or accept improper payments, gifts, or benefits to influence a business decision. Permitted hospitality follows the current threshold and disclosure process. Any request for an unusual payment or personal benefit is reported to legal or compliance before action.
+
+### Conflicts of interest
+Employees disclose outside work, financial interests, or personal relationships that could reasonably affect company decisions. The compliance owner assesses mitigation, which may include recusal or access limits. Disclosure is handled confidentially and does not presume misconduct.
+
+### Intellectual property
+Employees use licensed software and approved datasets, respect third-party rights, and document provenance for externally sourced assets. Code copied from outside repositories is reviewed for license obligations and security risks. Unclear ownership is escalated before the material enters a product release.
+
+### Open-source contribution
+Public contributions use an approved account and do not disclose customer information, unreleased plans, or internal credentials. Contributions made on company time follow the applicable intellectual-property policy. Maintainers review license, origin, and security implications before adopting community code.
+
+### Regulatory inquiries
+Requests from regulators, law enforcement, or courts are forwarded to legal promptly and preserved securely. Employees do not independently confirm customer records or disclose data. Legal determines response scope, authority, deadlines, and required notices.
+
+### Accessibility compliance
+Product owners document applicable accessibility standards and assess barriers in core user journeys. Conformance claims are evidence-based and scoped to the tested version. Exceptions include affected functions, remediation owner, and a communication plan; an automated scan alone is not a conformance certification.
+
+### Audit evidence
+Control owners retain current evidence showing the control operated during the review period. Evidence is dated, attributable, and stored with access controls. Screenshots without context or policy links are insufficient for recurring controls; exceptions and remediation records are included.
+
+### Whistleblower protection
+Good-faith reports of suspected misconduct may use the confidential reporting channel. The organization prohibits retaliation and limits disclosure of reporter identity to those who need it to investigate. Reports are triaged by an authorized independent reviewer when the normal management chain is implicated.
+
+### Marketing claims
+Public claims about uptime, model accuracy, security certification, customer counts, and data handling require evidence and owner approval. Teams distinguish target, measured result, and contractual commitment. Outdated claims are corrected across active marketing materials when product behavior or evidence changes.
+
+### Accessibility of internal tools
+Internal software used for essential work follows the same practical accessibility review as customer-facing tools. Teams prioritize fixes that block participation or task completion and provide an interim accessible path. Internal status does not exempt a tool from applicable legal obligations.
+
+### Export controls
+Before transferring restricted software, technical data, or cryptographic material across borders, the responsible team consults trade-compliance guidance. Access is limited by jurisdiction and role where required. Uncertainty is escalated before transfer rather than resolved after distribution.
+
+### Ethics review
+Work involving surveillance, sensitive inference, consequential decisions, or vulnerable populations receives an ethics review before launch. The review documents affected groups, foreseeable misuse, safeguards, transparency, and appeal paths. Reviewers can require changes or pause a launch when mitigations are inadequate.
+
+### Policy maintenance
+Policy owners review documents on a published schedule and after material legal, security, or operational changes. Superseded copies are marked and linked to the current source. Readers verify the effective date before relying on a policy excerpt from search results.

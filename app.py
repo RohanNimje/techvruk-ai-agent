@@ -9,6 +9,7 @@ import os
 import time
 from dotenv import load_dotenv
 import streamlit.components.v1 as components
+from error_classification import is_quota_error
 
 # Load environment variables from .env before importing agent
 load_dotenv()
@@ -448,6 +449,11 @@ st.markdown("""
         border: 1px solid #A7F3D0;
         color: #047857;
     }
+    .badge-cache {
+        background: #F1F5F9;
+        border: 1px solid #CBD5E1;
+        color: #475569;
+    }
     .badge-direct {
         background: #F8FAFC;
         border: 1px solid #E2E8F0;
@@ -646,6 +652,7 @@ defaults = {
     "total_queries": 0,   # Total questions asked
     "rag_hits": 0,        # Internal KB tool executions
     "web_hits": 0,        # Web search tool executions
+    "cache_hits": 0,      # Query response cache hits
 }
 for key, val in defaults.items():
     if key not in st.session_state:
@@ -754,6 +761,7 @@ with st.sidebar:
         st.session_state["total_queries"] = 0
         st.session_state["rag_hits"] = 0
         st.session_state["web_hits"] = 0
+        st.session_state["cache_hits"] = 0
         st.session_state["collapse_sidebar_mobile"] = True
         st.rerun()
     st.markdown('</div>', unsafe_allow_html=True)
@@ -843,10 +851,11 @@ st.markdown(
 )
 
 # ── Stats Row ────────────────────────────────────────────────────────────────
-col1, col2, col3 = st.columns(3)
+col1, col2, col3, col4 = st.columns(4)
 col1.metric("💬 Queries", st.session_state["total_queries"])
 col2.metric("🗂️ Internal KB Calls", st.session_state["rag_hits"])
 col3.metric("🌐 Live Web Calls", st.session_state["web_hits"])
+col4.metric("⚡ Cache Hits", st.session_state["cache_hits"])
 
 st.markdown("<hr style='margin: 1.2rem 0;'>", unsafe_allow_html=True)
 
@@ -891,6 +900,8 @@ else:
                         badges_html += '<span class="tool-badge badge-rag">🗂 Internal KB</span>'
                     elif t == "web_search":
                         badges_html += '<span class="tool-badge badge-web">🌐 Live Web</span>'
+                    elif t == "cache":
+                        badges_html += '<span class="tool-badge badge-cache">⚡ Cached Response</span>'
 
                 if not badges_html:
                     badges_html = '<span class="tool-badge badge-direct">⚡ Direct Synthesis</span>'
@@ -967,12 +978,7 @@ if user_input:
             err_str      = str(e)
 
             # ── Classify: quota / capacity / rate-limit vs generic error ──────────
-            _quota_signals = (
-                "429", "RESOURCE_EXHAUSTED", "quota",
-                "rate limit", "rate_limit", "rateLimitExceeded", "Too Many Requests",
-                "503", "unavailable", "overloaded", "capacity", "high demand"
-            )
-            if any(sig.lower() in err_str.lower() for sig in _quota_signals):
+            if is_quota_error(err_str):
                 _error_type  = "quota"
                 _agent_error = (
                     f"⚠️ **API Busy or Quota Exceeded**\n\n"
@@ -986,7 +992,7 @@ if user_input:
                     f"❌ **Agent Error**\n\n"
                     f"`{err_str[:400]}`\n\n"
                     f"Please verify that `GOOGLE_API_KEY` is set correctly in your `.env` "
-                    f"file and that `dummy_data.txt` exists in the project root."
+                    f"file and that `knowledge_base.txt` exists in the project root."
                 )
 
             answer = _agent_error   # saved to history as plain text
@@ -997,6 +1003,8 @@ if user_input:
         st.session_state["rag_hits"] += 1
     if "web_search" in tools_used:
         st.session_state["web_hits"] += 1
+    if "cache" in tools_used:
+        st.session_state["cache_hits"] += 1
 
     # 4. Render: styled error notification OR normal assistant card
     if _agent_error:
@@ -1069,6 +1077,8 @@ if user_input:
                 badges_html += '<span class="tool-badge badge-rag">🗂 Internal KB</span>'
             elif t == "web_search":
                 badges_html += '<span class="tool-badge badge-web">🌐 Live Web</span>'
+            elif t == "cache":
+                badges_html += '<span class="tool-badge badge-cache">⚡ Cached Response</span>'
 
         if not badges_html:
             badges_html = '<span class="tool-badge badge-direct">⚡ Direct Synthesis</span>'

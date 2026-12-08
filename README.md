@@ -1,6 +1,6 @@
 # ⚡ Hybrid AI Research Analyst
 
-> A **production-ready**, autonomous dual-engine AI agent that intelligently routes queries between a verified internal knowledge base (FAISS RAG) and the live internet (DuckDuckGo), powered by **Google Gemini 3.x**, **LangGraph**, and a world-class **Streamlit** SaaS interface.
+> A **production-oriented demo** of a dual-engine AI agent that routes queries between a local FAISS knowledge base and DuckDuckGo, powered by **Google Gemini**, **LangGraph**, and **Streamlit**. Review the sample corpus and operational assumptions before any production deployment.
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat&logo=python&logoColor=white)](https://python.org)
 [![LangGraph](https://img.shields.io/badge/LangGraph-ReAct-6366F1?style=flat)](https://langchain-ai.github.io/langgraph/)
@@ -16,10 +16,11 @@
 |---|---|
 | 🧠 **ReAct Architecture** | LangGraph state machine with explicit Reason → Act → Observe loop |
 | 🎨 **SaaS-Grade UI** | Linear/Notion-inspired light theme, glassmorphic cards, high-contrast chat input |
-| ⚡ **Sub-2s Reload Times** | `@st.cache_resource` caches 80MB embeddings & FAISS index across all reruns |
+| ⚡ **Cached Resources** | `@st.cache_resource` reuses embeddings & FAISS index across Streamlit reruns |
 | ⚠️ **Graceful Error Handling** | Amber (quota) / Red (generic) notification cards — zero raw JSON crashes |
 | 🔄 **Live Model Switching** | Swap between 5 Gemini 3.x models from the sidebar mid-conversation |
-| 🔒 **Secure by Design** | API key via `.env` only — never exposed in the UI |
+| ⚡ **Query Response Cache** | Thread-safe 256-entry LRU with one-hour TTL; cache hits skip model and search calls |
+| 🔒 **Secret Hygiene** | API key is loaded from environment or `.env`, never rendered in the UI |
 | 📌 **Error State Persistence** | Error cards survive Streamlit reruns (stored in session state with type flags) |
 
 ---
@@ -40,6 +41,11 @@
 │     UI      │
 └──────┬──────┘
        │  calls run_agent(query, model_name)
+       ▼
+┌──────────────────┐
+│ Query LRU + TTL  │  ← agent.py (normalized query + model key)
+└──────┬───────────┘
+       │ cache miss
        ▼
 ┌──────────────────────────────────────────────────────────────────┐
 │                    LangGraph State Machine                        │
@@ -69,7 +75,7 @@
 │  │             │                                                  │
 │  │  ACT:       │                                                  │
 │  │  Executes   ├──── rag_search() ──► FAISS Vector Store         │
-│  │  chosen     │                       (dummy_data.txt, cached)  │
+│  │  chosen     │                       (knowledge_base.txt, cached)  │
 │  │  tool       ├──── web_search() ──► DuckDuckGo API             │
 │  └──────┬──────┘                                                  │
 │         │                                                         │
@@ -108,7 +114,11 @@ techvruk-research-agent/
 │
 ├── agent.py          # Core: LangGraph graph, tools, LLM binding, run_agent()
 ├── app.py            # Streamlit SaaS UI — Linear/Notion design system
-├── dummy_data.txt    # Internal company knowledge base (TechVruk KB)
+├── knowledge_base.txt # Fictional engineering, HR, API, and security corpus
+├── .env.example      # API key configuration template
+├── benchmark.py      # Offline FAISS and routing benchmark
+├── BENCHMARK.md      # Verbatim output from the local benchmark
+├── error_classification.py # Shared quota-error classification
 ├── requirements.txt  # All Python dependencies
 ├── .env              # Your GOOGLE_API_KEY (never committed)
 ├── .gitignore        # Excludes .env, __pycache__, venv/
@@ -153,7 +163,7 @@ pip install -r requirements.txt
 
 ### Step 4 — Configure your API key
 
-Create a `.env` file in the project root:
+Copy `.env.example` to `.env` in the project root:
 
 ```env
 GOOGLE_API_KEY=your-gemini-api-key-here
@@ -215,12 +225,12 @@ The interface is built on a **Linear & Notion-inspired design system** — clean
 Replaces robotic "Plan→Act→Observe" jargon with three human-readable value propositions displayed as styled feature cards:
 
 - **Smart Routing** — Knows instantly whether to query verified internal records or browse the web
-- **Zero Hallucination** — Pulls precise facts from FAISS vector storage
+- **Grounded Retrieval** — Retrieves relevant chunks from FAISS; users should verify cited source material
 - **Real-Time Intelligence** — Searches current global sources for anything beyond company walls
 
 ---
 
-## ⚡ Performance — Sub-2s Reload Times
+## ⚡ Performance and Resource Caching
 
 ### The Problem
 
@@ -232,7 +242,7 @@ Streamlit re-executes the entire script on every user interaction. Without cachi
 # agent.py
 
 @st.cache_resource(show_spinner=False)
-def get_vector_store(file_path: str = "dummy_data.txt") -> FAISS:
+def get_vector_store(file_path: str = "knowledge_base.txt") -> FAISS:
     """
     Loads the KB, embeds it, and builds a FAISS index.
     Cached by Streamlit — executed ONCE on server start,
@@ -255,6 +265,18 @@ def get_vector_store(file_path: str = "dummy_data.txt") -> FAISS:
 
 The `rag_search` tool always calls `get_vector_store()` — which hits the in-process cache instantly, never rebuilding the index.
 
+### Query response cache
+
+`run_agent()` caches successful answers in a thread-safe in-memory LRU keyed by the case-folded, whitespace-normalized query and selected model. Entries expire after one hour; the cache holds at most 256 responses and stores only the final answer and active model, not the message transcript. A hit returns `tools_used=["cache"]`, increments the UI cache-hit metric, and avoids Gemini and DuckDuckGo calls. Cache state is process-local and is lost on restart; it is not a distributed cache or a substitute for authorization.
+
+The expanded `knowledge_base.txt` is an explicitly fictional demonstration corpus. Its policies and SLA figures are examples, not real TechVruk commitments; replace them with approved, authoritative materials before deploying for real users.
+
+### Reproduce the local benchmark
+
+Run `python benchmark.py` to measure the local sentence-transformer and FAISS path, then exercise 1,000 graph-routing and quota-classification cases plus 1,000 mixed cache requests (35% repeated). Gemini and DuckDuckGo are mocked in this phase; no API key or `.env` file is needed. The embedding model must be available in the local Hugging Face cache because the benchmark runs in offline mode.
+
+Run `python benchmark.py --live` separately to make six live end-to-end requests using `GOOGLE_API_KEY` from `.env`. This sends four unique prompts to Gemini and the selected tools; two repeated prompts are cache hits only when their original requests succeed (failures are not cached). Gemini uses a 12-second request timeout and one retry; each query is terminated after 15 seconds, with a 42-second overall live-audit limit so cleanup can complete within 45 seconds. Live requests can consume provider quota and may be skipped if no usable key is configured. The captured offline and live outputs are in [BENCHMARK.md](BENCHMARK.md).
+
 ---
 
 ## ⚠️ Graceful Error Handling
@@ -266,12 +288,9 @@ Raw API errors (429 rate limits, malformed responses, network failures) are **cl
 ```python
 # app.py
 
-_quota_signals = (
-    "429", "RESOURCE_EXHAUSTED", "quota",
-    "rate limit", "rate_limit", "rateLimitExceeded", "Too Many Requests",
-)
+from error_classification import is_quota_error
 
-if any(sig.lower() in str(e).lower() for sig in _quota_signals):
+if is_quota_error(e):
     _error_type = "quota"    # → Amber notification card
 else:
     _error_type = "generic"  # → Red notification card
